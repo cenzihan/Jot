@@ -1,0 +1,37 @@
+name: Build Jot v0.6.13
+on:
+  push:
+    branches: [build/jot-v0.6.13]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run package
+      - name: Smoke test packaged app
+        shell: pwsh
+        run: |
+          $env:SHIBAN_RELEASE = (Resolve-Path 'dist/v0.6.13/Jot-win32-x64/Jot.exe').Path
+          npm run test:ui
+        continue-on-error: true
+      - name: Archive Windows x64 package
+        shell: pwsh
+        run: |
+          Compress-Archive -LiteralPath 'dist/v0.6.13/Jot-win32-x64' -DestinationPath 'Jot-Windows-v0.6.13.zip'
+          Get-FileHash -Algorithm SHA256 'Jot-Windows-v0.6.13.zip'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jot-Windows-v0.6.13
+          path: Jot-Windows-v0.6.13.zip
+          if-no-files-found: error
