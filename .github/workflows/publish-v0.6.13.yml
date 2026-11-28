@@ -1,0 +1,32 @@
+name: Publish Jot v0.6.13
+on:
+  push:
+    branches: [build/jot-v0.6.13]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: cenzihan/Jot
+    steps:
+      - name: Retrieve and verify the tested Windows package
+        shell: bash
+        run: |
+          gh run download 46098579957 --name Jot-Windows-v0.6.13
+          echo 'bb4cfd61f4ccb42e67d0c7abd38921b37b1a406d4ac61af0dc31623b65a881e7  Jot-Windows-v0.6.13.zip' | sha256sum --check
+      - name: Publish the Windows preview
+        shell: bash
+        run: |
+          cat > release-notes.md <<'EOF'
+          - 修复 OpenAI GPT-5.6 Luna 等模型在 Jot 调用工具时可能遇到的 HTTP 400。
+          - 聊天和连接测试会显示可用的 API 错误详情，并隐藏密钥。
+          - 中英文 README 补充了 Node.js 24 LTS 安装及 WinGet 命令。
+          
+          下载 Windows x64 ZIP 后请完整解压，再运行 `Jot.exe`。程序包未签名。
+          EOF
+          gh release create v0.6.13 Jot-Windows-v0.6.13.zip --target cf0d6eae41a3265d73434fb1a8d6acf6f9effa48 --prerelease --title 'Jot v0.6.13 · Windows 预览版' --notes-file release-notes.md
+          gh release view v0.6.13 --json url,tagName,assets,isPrerelease
