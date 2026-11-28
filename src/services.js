@@ -11,11 +11,28 @@ function endpoint(base,suffix){
   if(u.protocol==='http:'&&!['localhost','127.0.0.1','[::1]'].includes(u.hostname))throw Error('远程 API 请使用 HTTPS，本地服务可使用 HTTP');
   return base.replace(/\/+$/,'')+suffix;
 }
-async function responseJSON(res){
-  if(!res.ok) {const msg={401:'API Key 无效或未授权',403:'服务拒绝访问，请检查地区或账户权限',404:'接口或模型不存在，请检查地址和模型名',429:'超过服务额度或请求频率，请稍后再试'}[res.status]||'服务请求失败';throw Error(`${msg}（HTTP ${res.status}）`);}
-  return res.json();
+async function responseJSON(res,key){
+  if(res.ok)return res.json();
+  const message={401:'API Key 无效或未授权',403:'服务拒绝访问，请检查地区或账户权限',404:'接口或模型不存在，请检查地址和模型名',429:'超过服务额度或请求频率，请检查用量和频率限制'}[res.status]||'服务请求失败';
+  const error=(await res.json().catch(()=>null))?.error;
+  const code=typeof error?.code==='string'&&/^[a-z][a-z0-9_]{0,79}$/.test(error.code)?error.code:'';
+  const detail=[400,422].includes(res.status)&&typeof error?.message==='string'?error.message:'';
+  const diagnostic=[code,detail].filter(Boolean).join(' · ');
+  const redacted=(key?diagnostic.replaceAll(key,'[已隐藏密钥]'):diagnostic)
+    .replace(/\bBearer\s+[^\s"'<>]+/gi,'Bearer [已隐藏密钥]')
+    .replace(/\bsk-[\w*-]{8,}/gi,'[已隐藏密钥]').replace(/\s+/g,' ').trim();
+  throw Error(`${message}（HTTP ${res.status}）${redacted?'：'+redacted.slice(0,300):''}`);
 }
 const tool={type:'function',function:{name:'manage_record',description:'管理 Jot 的长期目标 todo、按日的短期行动 today、完成日志 log 和普通记录 note。Today 与 Todo 独立，可用 todoId 关联。每次操作一个对象，立即执行，可撤销。',parameters:{type:'object',required:['kind','op'],properties:{kind:{type:'string',enum:['todo','today','log','note']},op:{type:'string',enum:['add','update','delete']},id:{type:'string',description:'修改或删除必须使用现有记录真实 ID'},data:{type:'object',properties:{title:{type:'string'},notes:{type:'string'},status:{type:'string',enum:['open','doing','done','cancelled']},priority:{type:'string',enum:['low','normal','high']},day:{type:'string',description:'Today 行动所属日期 YYYY-MM-DD；不自动顺延'},todoId:{type:['string','null'],description:'可选关联的长期 Todo 真实 ID'},dueAt:{type:['string','null'],description:'长期 Todo 可选截止时间，ISO 8601；传 null 清空'},completionNote:{type:'string',description:'完成说明，可在完成后补写'},recordedAt:{type:'string',description:'普通记录所属日期时间，含时区的 ISO 8601'},completedAt:{type:'string',description:'含时区的 ISO 8601 实际完成时间'}}}}}}};
+function chatTools(url,model){
+  const openAI56=new URL(url).origin==='https://api.openai.com'&&/^gpt-5\.6(?:-(?:luna|sol|terra))?(?:-\d{4}-\d{2}-\d{2})?$/.test(model);
+  return {
+    tools:[tool],
+    tool_choice:'auto',
+    parallel_tool_calls:false,
+    ...(openAI56?{reasoning_effort:'none'}:{})
+  };
+}
 class Services {
   constructor(store,getKey,transport=fetch,onChange=()=>{}){this.store=store;this.getKey=getKey;this.fetch=transport;this.onChange=onChange;this.busy=false;this.sourceBusy=false;}
   async connectionKey(config){
@@ -39,7 +56,7 @@ class Services {
     const url=endpoint(baseUrl.trim(),'/models');
     const key=await this.connectionKey({...config,format});
     const headers=format==='anthropic'?{'x-api-key':key,'anthropic-version':'2023-06-01'}:(key?{Authorization:`Bearer ${key}`}:{ });
-    const data=await responseJSON(await this.fetch(url,{method:'GET',headers,signal:AbortSignal.timeout(15000)}));
+    const data=await responseJSON(await this.fetch(url,{method:'GET',headers,signal:AbortSignal.timeout(15000)}),key);
     if(!Array.isArray(data?.data))throw Error('服务未返回标准模型列表，请手动填写模型名称');
     const seen=new Set();
     return data.data.filter(x=>x&&typeof x.id==='string'&&x.id.length<=200&&!seen.has(x.id)&&seen.add(x.id)).slice(0,500).map(x=>({id:x.id,name:typeof x.display_name==='string'?x.display_name.slice(0,200):x.id}));
@@ -52,10 +69,16 @@ class Services {
     const url=endpoint(baseUrl.trim(),format==='anthropic'?'/messages':'/chat/completions');
     const key=await this.connectionKey(config);
     const headers={'Content-Type':'application/json',...(format==='anthropic'?{'anthropic-version':'2023-06-01',...(key?{'x-api-key':key}:{})}:(key?{Authorization:`Bearer ${key}`}:{ }))};
-    const body=format==='anthropic'?{model:model.trim(),max_tokens:32,messages:[{role:'user',content:'Reply with OK.'}]}:{model:model.trim(),messages:[{role:'user',content:'Reply with OK.'}],max_tokens:32};
+    const modelId=model.trim();
+    const body={model:modelId,messages:[{role:'user',content:'Reply with OK.'}]};
+    if(format==='openai'&&new URL(url).origin==='https://api.openai.com'){
+      Object.assign(body,{max_completion_tokens:128,...chatTools(url,modelId),tool_choice:'none'});
+    }else{
+      body.max_tokens=32;
+    }
     const start=Date.now();let response;
     try{response=await this.fetch(url,{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});}catch(error){throw Error(error.name==='TimeoutError'?'连接超时（25 秒），请检查地址与网络':'无法连接接口，请检查地址与网络');}
-    const data=await responseJSON(response);
+    const data=await responseJSON(response,key);
     const reply=format==='anthropic'?data.content?.some(x=>x.type==='text'&&typeof x.text==='string'):typeof data.choices?.[0]?.message?.content==='string';
     if(!reply)throw Error('接口已响应，但返回格式与所选接口格式不匹配');
     return {ok:true,latencyMs:Date.now()-start,model:model.trim()};
@@ -69,13 +92,15 @@ class Services {
       let res=await request(!!onText);
       if(onText&&[400,422,501].includes(res.status)){await res.body?.cancel();res=await request(false);}
       if(onText&&res.ok)return readAnthropic(res,onText);
-      return normalize(await responseJSON(res));
+      return normalize(await responseJSON(res,key));
     }
-    const request=stream=>this.fetch(endpoint(c.baseUrl,'/chat/completions'),{method:'POST',headers:{'Content-Type':'application/json',...(key?{Authorization:`Bearer ${key}`}:{})},body:JSON.stringify({model:c.model,messages,...(stream?{stream:true}:{}),...(useTools?{tools:[tool],tool_choice:'auto',parallel_tool_calls:false}:{})}),signal:signal||AbortSignal.timeout(90000)});
+    const url=endpoint(c.baseUrl,'/chat/completions');
+    const payload={model:c.model,messages,...(useTools?chatTools(url,c.model):{})};
+    const request=stream=>this.fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...(key?{Authorization:`Bearer ${key}`}:{})},body:JSON.stringify({...payload,...(stream?{stream:true}:{})}),signal:signal||AbortSignal.timeout(90000)});
     let res=await request(!!onText);
     if(onText&&[400,422,501].includes(res.status)){await res.body?.cancel();res=await request(false);}
     if(onText&&res.ok)return readCompletion(res,onText);
-    const data=await responseJSON(res);const m=data.choices?.[0]?.message;if(!m)throw Error('模型返回格式不兼容 Chat Completions');return m;
+    const data=await responseJSON(res,key);const m=data.choices?.[0]?.message;if(!m)throw Error('模型返回格式不兼容 Chat Completions');return m;
   }
   async suggestTodoLink(todayId){
     const action=this.store.state.todayActions.find(x=>x.id===todayId);
@@ -151,7 +176,7 @@ class Services {
     if(c.mode==='local')return this.localSpeech(b,c);
     if(!c.baseUrl||!c.model)throw Error('请先配置语音服务');
     const key=await this.getKey(c.key);const form=new FormData();form.append('file',new Blob([b],{type:'audio/wav'}),'recording.wav');form.append('model',c.model);form.append('language','zh');form.append('response_format','json');
-    const data=await responseJSON(await this.fetch(endpoint(c.baseUrl,'/audio/transcriptions'),{method:'POST',headers:key?{Authorization:`Bearer ${key}`}:{},body:form,signal:AbortSignal.timeout(120000)}));
+    const data=await responseJSON(await this.fetch(endpoint(c.baseUrl,'/audio/transcriptions'),{method:'POST',headers:key?{Authorization:`Bearer ${key}`}:{},body:form,signal:AbortSignal.timeout(120000)}),key);
     if(typeof data.text!=='string')throw Error('识别服务没有返回文字');return data.text;
   }
   async localSpeech(bytes,c){

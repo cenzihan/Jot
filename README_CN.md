@@ -37,6 +37,21 @@ Jot 是一款极简的 Windows 桌面 Todo agent。平时，它只是桌面上�
 
 ## 开发
 
-`src/` 是应用源码，`assets/` 放图标等素材，`docs/` 放接口说明与截图，`test/` 放测试。Windows 和 Node.js 24+ 环境下，运行 `npm ci`、`npm start` 即可启动；`npm test` 与 `npm run test:ui` 用于验证。记录与 Agent 接口见 [API 文档](docs/API.md)，开发约定见 [AGENTS.md](AGENTS.md)。
+从源码运行需要 Windows 和 Node.js 24 或更高版本。可以从 [Node.js 官网](https://nodejs.org/en/download/) 选 **Node.js 24 LTS**，下载 **Windows x64 Installer（.msi）**，保留把 Node.js 和 npm 加入 PATH 的默认安装选项。也可以在 PowerShell 用 WinGet 命令行安装当前 LTS。
+
+```powershell
+winget install --id OpenJS.NodeJS.LTS --exact --source winget --silent --accept-package-agreements --accept-source-agreements
+```
+
+安装后关闭原来的 PowerShell，在包含 `package.json` 的源码目录打开新窗口。确认前两条命令都有版本输出，再安装依赖。依赖安装成功后启动 Jot。
+
+```powershell
+node --version
+npm.cmd --version
+npm.cmd ci
+npm.cmd start
+```
+
+`src/` 是应用源码，`assets/` 放图标等素材，`docs/` 放接口说明与截图，`test/` 放测试。使用 `npm.cmd test` 和 `npm.cmd run test:ui` 验证。记录与 Agent 接口见 [API 文档](docs/API.md)，开发约定见 [AGENTS.md](AGENTS.md)。
 
 Jot 将记录保存在本机；使用 AI 时由你配置模型服务。项目采用 [MIT License](LICENSE)。

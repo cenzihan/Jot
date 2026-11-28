@@ -37,6 +37,21 @@ You can add and check off items yourself, or simply tell Jot what happened. With
 
 ## Development
 
-`src/` contains the app, `assets/` its visual assets, `docs/` the API guide and screenshots, and `test/` the tests. On Windows with Node.js 24+, run `npm ci` and `npm start`; use `npm test` and `npm run test:ui` to verify changes. See [API docs](docs/API.md) for the record and agent interfaces and [AGENTS.md](AGENTS.md) for contributor guidance.
+Running from source requires Windows and Node.js 24 or later. Download the **Windows x64 Installer (.msi)** for **Node.js 24 LTS** from the [Node.js website](https://nodejs.org/en/download/) and keep the default PATH options. To install the current LTS from PowerShell, use WinGet.
+
+```powershell
+winget install --id OpenJS.NodeJS.LTS --exact --source winget --silent --accept-package-agreements --accept-source-agreements
+```
+
+After installation, close the old PowerShell window and open a new one in the directory containing `package.json`. Check that both version commands succeed, install the dependencies, and then start Jot.
+
+```powershell
+node --version
+npm.cmd --version
+npm.cmd ci
+npm.cmd start
+```
+
+`src/` contains the app, `assets/` its visual assets, `docs/` the API guide and screenshots, and `test/` the tests. Run `npm.cmd test` and `npm.cmd run test:ui` to verify changes. See [API docs](docs/API.md) for the record and agent interfaces and [AGENTS.md](AGENTS.md) for contributor guidance.
 
 Jot stores records locally and uses the provider you configure for AI features. Source code is available under the [MIT License](LICENSE).

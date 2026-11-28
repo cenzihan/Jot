@@ -45,6 +45,21 @@ test('connection test supports Anthropic messages and explains authentication er
   service.fetch=async()=>new Response('',{status:401});
   await assert.rejects(service.testConnection({baseUrl:'https://api.anthropic.com/v1',model:'claude-test',format:'anthropic'}),/API Key 无效/);
 });
+test('official OpenAI Luna connection test uses Chat Completions tool settings',async()=>{
+  const chat={baseUrl:'https://api.openai.com/v1',model:'gpt-5.6-luna',format:'openai',key:''};
+  const store={state:{settings:{chat}}};
+  const service=new Services(store,async()=>'',async(url,options)=>{
+    assert.equal(url,'https://api.openai.com/v1/chat/completions');
+    const body=JSON.parse(options.body);
+    assert.equal(body.reasoning_effort,'none');
+    assert.equal(body.max_completion_tokens,128);
+    assert.equal(body.max_tokens,undefined);
+    assert.equal(body.tools[0].function.name,'manage_record');
+    assert.equal(body.tool_choice,'none');
+    return Response.json({choices:[{message:{content:'OK'}}]});
+  });
+  assert.equal((await service.testConnection(chat)).ok,true);
+});
 test('auto memory keeps stable preferences separate and runs after ten messages',async()=>{
   const chat={baseUrl:'https://one.example/v1',model:'one',format:'openai',key:'',memoryStable:'请说中文',memoryRecent:'旧摘要',memoryAuto:true};
   const store={state:{settings:{chat},messages:Array.from({length:10},(_,i)=>({id:String(i),role:i%2?'assistant':'user',content:`消息 ${i}`}))},save(){this.saved=true}};
