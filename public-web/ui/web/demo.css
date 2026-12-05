@@ -1,0 +1,35 @@
+body.web-demo {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  background: #eaf1ed;
+  height: 100dvh;
+  padding: 0 16px 16px;
+}
+.web-topline {
+  display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+  width: min(100%, 940px); min-height: 49px; padding: 0 3px;
+  color: #20453c; font-size: 12px;
+}
+.web-topline strong { font-size: 15px; }
+.web-topline span { color: #496660; }
+.web-topline button {
+  margin-left: auto; padding: 4px 9px; min-width: 72px;
+  border-radius: 8px; color: #20453c; background: #f6faf8;
+}
+.web-demo .app {
+  width: min(100%, 940px); flex: 1; min-height: 0; height: auto;
+  box-shadow: 0 18px 45px #244f3d1d; border-radius: 17px;
+}
+.web-demo .traffic-lights, .web-demo #settings-button, .web-demo #record, .web-demo #cancel-chat,
+.web-demo #model-label { display: none !important; }
+.web-demo .topbar { -webkit-app-region: no-drag; }
+.web-demo .topbar nav { grid-column: 2; }
+.web-demo .app > main { width: min(100%, 780px); margin-inline: auto; }
+@media (max-width: 500px) {
+  body.web-demo { padding: 0 5px 5px; }
+  .web-demo .topbar { padding-inline: 14px; }
+  .web-demo main { padding-inline: 12px; }
+  .web-topline { gap: 5px; font-size: 11px; }
+  .web-topline strong { font-size: 13px; }
+}

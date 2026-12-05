@@ -1,0 +1,30 @@
+{
+  "name": "jot-desktop",
+  "productName": "Jot",
+  "version": "0.6.13-campus.1",
+  "description": "A minimal Todo agent that turns everyday progress into a journal with AI. 一个极简 Todo agent，让 AI 把每天的进展自然整理成日志。",
+  "main": "src/main.js",
+  "author": "Jot",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/core.test.js test/stream.test.cjs test/personality.test.cjs test/journal.test.cjs test/anthropic.test.cjs test/profiles.test.cjs test/campus.test.cjs",
+    "test:ui": "node test/v05-ui.cjs",
+    "test:campus": "node test/campus-ui.cjs",
+    "package": "node build.cjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.0",
+    "electron": "44.4.3",
+    "playwright": "1.63.0"
+  },
+  "dependencies": {
+    "cheerio": "1.2.0",
+    "dompurify": "3.4.16",
+    "ical.js": "2.2.1",
+    "image-size": "^2.0.4",
+    "markdown-it": "15.0.2",
+    "read-excel-file": "9.3.20",
+    "simple-icons": "16.32.0"
+  }
+}
